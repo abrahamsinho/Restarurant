@@ -1,0 +1,260 @@
+components:
+  schemas:
+    Error:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Producto no encontrado
+    ProductoResumen:
+      type: object
+      description: Campos devueltos por el listado.
+      required: [id, nombre, descripcion, precio, imagen, disponible, destacado, categoria]
+      properties:
+        id:
+          type: integer
+          example: 1
+        nombre:
+          type: string
+          example: Hamburguesa clásica
+        descripcion:
+          type: string
+          nullable: true
+          example: Carne, queso, lechuga y tomate
+        precio:
+          type: string
+          description: Decimal de MySQL representado como texto, sin símbolo de moneda.
+          example: '18000.00'
+        imagen:
+          type: string
+          nullable: true
+          example: null
+        disponible:
+          type: integer
+          enum: [0, 1]
+          example: 1
+        destacado:
+          type: integer
+          enum: [0, 1]
+          example: 1
+        categoria:
+          type: string
+          example: Hamburguesas
+    ProductoDetalle:
+      type: object
+      description: El detalle devuelve los campos de la tabla productos, no el nombre de la categoría.
+      required: [id, categoria_id, nombre, descripcion, precio, imagen, disponible, destacado, fecha_creacion]
+      properties:
+        id:
+          type: integer
+          example: 1
+        categoria_id:
+          type: integer
+          example: 2
+        nombre:
+          type: string
+          example: Hamburguesa clásica
+        descripcion:
+          type: string
+          nullable: true
+          example: Carne, queso, lechuga y tomate
+        precio:
+          type: string
+          example: '18000.00'
+        imagen:
+          type: string
+          nullable: true
+          example: null
+        disponible:
+          type: integer
+          enum: [0, 1]
+          example: 1
+        destacado:
+          type: integer
+          enum: [0, 1]
+          example: 1
+        fecha_creacion:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2026-12-27T12:00:00.000Z'
+    Producto:
+      allOf:
+        - $ref: '#/components/schemas/ProductoResumen'
+      deprecated: true
+      description: Alias conservado para compatibilidad con la documentación anterior.
+    Estado:
+      type: object
+      required: [success, estado, baseDatos]
+      properties:
+        success:
+          type: boolean
+        estado:
+          type: string
+          enum: [ok, degradado]
+        baseDatos:
+          type: string
+          enum: [conectada, no disponible]
+  responses:
+    ErrorInterno:
+      description: Error interno del servidor
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            interno:
+              value: {success: false, message: Error interno del servidor}
+    BaseNoDisponible:
+      description: MySQL no está disponible o no está configurado correctamente.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            conexion:
+              value: {success: false, message: Base de datos no disponible o no configurada correctamente.}
+paths:
+  /:
+    get:
+      tags: [General]
+      operationId: obtenerEstadoApi
+      summary: Comprobar que la API responde
+      description: No requiere MySQL. Devuelve información básica de la versión.
+      responses:
+        '200':
+          description: API disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, version]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: API del restaurante funcionando
+                  version:
+                    type: string
+                    example: 1.0.0
+  /salud:
+    get:
+      tags: [General]
+      operationId: comprobarSalud
+      summary: Comprobar la conexión con MySQL
+      description: Realiza una comprobación de conexión. Puede devolver 503 sin afectar al acceso a Swagger.
+      responses:
+        '200':
+          description: API y MySQL disponibles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estado'
+              example: {success: true, estado: ok, baseDatos: conectada}
+        '503':
+          description: MySQL no disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estado'
+              example: {success: false, estado: degradado, baseDatos: no disponible}
+  /productos:
+    get:
+      tags: [Productos]
+      operationId: listarProductos
+      summary: Listar productos disponibles
+      description: Devuelve productos disponibles de categorías activas, ordenados por ID descendente. Una lista vacía es una respuesta válida.
+      responses:
+        '200':
+          description: Lista de productos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Productos obtenidos correctamente
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductoResumen'
+              examples:
+                conProductos:
+                  summary: Menú de ejemplo
+                  value:
+                    success: true
+                    message: Productos obtenidos correctamente
+                    data:
+                      - {id: 1, nombre: Hamburguesa clásica, descripcion: Carne, queso, lechuga y tomate, precio: '18000.00', imagen: null, disponible: 1, destacado: 1, categoria: Hamburguesas}
+                sinProductos:
+                  summary: Lista vacía
+                  value: {success: true, message: Productos obtenidos correctamente, data: []}
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '503':
+          $ref: '#/components/responses/BaseNoDisponible'
+  /productos/{id}:
+    get:
+      tags: [Productos]
+      operationId: obtenerProductoPorId
+      summary: Consultar un producto disponible
+      description: Busca por ID. Un producto inexistente o no disponible devuelve 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador entero positivo de la tabla productos.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
+      responses:
+        '200':
+          description: Producto encontrado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ProductoDetalle'
+              examples:
+                producto:
+                  value:
+                    success: true
+                    data:
+                      {id: 1, categoria_id: 2, nombre: Hamburguesa clásica, descripcion: Carne, queso, lechuga y tomate, precio: '18000.00', imagen: null, disponible: 1, destacado: 1, fecha_creacion: '2026-12-27T12:00:00.000Z'}
+        '400':
+          description: ID inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {success: false, message: El ID debe ser un entero entre 1 y 2147483647}
+        '404':
+          description: Producto no encontrado o no disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {success: false, message: Producto no encontrado}
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '503':
+          $ref: '#/components/responses/BaseNoDisponible'

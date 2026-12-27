@@ -40,3 +40,12 @@ Se documentan únicamente las rutas implementadas: estado y consulta de producto
 8. Si el puerto 3000 está ocupado, cerrar el otro servidor o cambiar `PORT`.
 
 La conexión con tu MySQL y la instalación de dependencias deben probarse en tu equipo. No se incluye `node_modules`.
+
+## Swagger mejorado
+- Interfaz filtrable, enlaces directos y duración de peticiones.
+- Cuatro operaciones reales: estado, salud de MySQL, listado y detalle de productos.
+- Ejemplos de éxito, lista vacía, ID inválido, producto no encontrado y base no disponible.
+- Esquemas separados para listado y detalle, con campos reales.
+- Validación de ID antes de consultar MySQL.
+- `npm test` ejecuta una prueba básica HTTP; requiere dependencias instaladas.
+- No se incluyen rutas ficticias de pedidos, reservas, autenticación ni administración.
